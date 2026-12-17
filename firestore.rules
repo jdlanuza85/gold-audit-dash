@@ -1,0 +1,444 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'jdlanuza85@gmail.com';
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isVerifiedUser() &&
+        userDocExists() &&
+        userDoc().status == 'approved' &&
+        (userDoc().role == 'admin' || userDoc().role == 'super_admin')
+      );
+    }
+
+    function isApprovedUser() {
+      return isSuperAdmin() || (
+        isVerifiedUser() &&
+        userDocExists() &&
+        userDoc().status == 'approved' &&
+        (userDoc().role == 'user' || userDoc().role == 'admin' || userDoc().role == 'super_admin')
+      );
+    }
+
+    function isHoCommentOnlyUser() {
+      return !isAdmin() && userDocExists() &&
+        userDoc().userType in ['HO - Group Head', 'HO - Area Manager', 'HO - Property Admin'];
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidUserType(val) {
+      return val in [
+        'Property Manager',
+        'Property Admin',
+        'Property Engineer',
+        'HO - Area Manager',
+        'HO - Property Admin',
+        'HO - Group Head'
+      ];
+    }
+
+    function isValidResponsiblePerson(val) {
+      return val in ['PMO', 'Engineering', 'Security', 'Housekeeping', 'Maintenance'];
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'userType', 'property', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'userType', 'property', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.role in ['super_admin', 'admin', 'user'] &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        isValidUserType(data.userType) &&
+        data.property is string && data.property.size() >= 1 && data.property.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PropertyItem
+    function isValidPropertyItem(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'code', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 24 &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: DriveConfig
+    function isValidDriveConfig(data) {
+      return data.keys().hasAll(['id', 'folderId', 'folderName', 'folderUrl', 'ownerEmail', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'folderId', 'folderName', 'folderUrl', 'ownerEmail', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.folderId is string && data.folderId.size() >= 1 && data.folderId.size() <= 180 &&
+        data.folderName is string && data.folderName.size() >= 1 && data.folderName.size() <= 160 &&
+        data.folderUrl is string && data.folderUrl.size() >= 5 && data.folderUrl.size() <= 500 &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Finding
+    function isValidFinding(data) {
+      return data.keys().hasAll([
+          'id', 'referenceCode', 'title', 'description', 'category', 'severity', 'priority',
+          'responsiblePerson', 'property', 'dueDate', 'attachments', 'status',
+          'createdByUid', 'createdByName', 'createdByEmail', 'createdByUserType',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'referenceCode', 'title', 'description', 'category', 'severity', 'priority',
+          'responsiblePerson', 'property', 'dueDate', 'attachments', 'status',
+          'createdByUid', 'createdByName', 'createdByEmail', 'createdByUserType',
+          'closedByUserType', 'remediationScope', 'submissionCount', 'commentCount', 'closedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 32 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 4000 &&
+        data.category in ['Compliance', 'Security', 'Safety', 'Technical', 'Housekeeping', 'Utility'] &&
+        data.severity in ['Critical', 'Medium', 'Low'] &&
+        data.priority in ['High', 'Medium', 'Low'] &&
+        isValidResponsiblePerson(data.responsiblePerson) &&
+        data.property is string && data.property.size() >= 1 && data.property.size() <= 100 &&
+        data.dueDate is string && data.dueDate.size() >= 8 && data.dueDate.size() <= 20 &&
+        isValidStringList(data.attachments, 8) &&
+        data.status in ['Open', 'Actively Monitoring', 'Closed'] &&
+        isValidId(data.createdByUid) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdByEmail is string && data.createdByEmail.size() >= 3 && data.createdByEmail.size() <= 254 &&
+        data.createdByUserType is string && data.createdByUserType.size() >= 1 && data.createdByUserType.size() <= 60 &&
+        (!('closedByUserType' in data) || (data.closedByUserType is string && data.closedByUserType.size() <= 60)) &&
+        (!('remediationScope' in data) || (data.remediationScope is string && data.remediationScope.size() <= 4000)) &&
+        (!('submissionCount' in data) || (data.submissionCount is int && data.submissionCount >= 1 && data.submissionCount <= 1000)) &&
+        (!('commentCount' in data) || (data.commentCount is int && data.commentCount >= 0 && data.commentCount <= 2000)) &&
+        (!('closedAt' in data) || data.closedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: FindingClosure
+    function isValidFindingClosure(data) {
+      return data.keys().hasAll([
+          'id', 'findingId', 'findingTitle', 'responsiblePerson', 'remediationScope',
+          'rootCause', 'severity', 'priority', 'proofAttachments', 'resultingStatus',
+          'submittedByUid', 'submittedByName', 'submittedByEmail', 'submittedByUserType',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'findingId', 'findingTitle', 'responsiblePerson', 'remediationScope',
+          'rootCause', 'severity', 'priority', 'proofAttachments', 'resultingStatus',
+          'submittedByUid', 'submittedByName', 'submittedByEmail', 'submittedByUserType',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.findingId) &&
+        data.findingTitle is string && data.findingTitle.size() >= 1 && data.findingTitle.size() <= 180 &&
+        isValidResponsiblePerson(data.responsiblePerson) &&
+        data.remediationScope is string && data.remediationScope.size() >= 3 && data.remediationScope.size() <= 4000 &&
+        data.rootCause is string && data.rootCause.size() <= 2000 &&
+        data.severity in ['Critical', 'Medium', 'Low'] &&
+        data.priority in ['High', 'Medium', 'Low'] &&
+        isValidStringList(data.proofAttachments, 8) &&
+        data.resultingStatus in ['Actively Monitoring', 'Closed'] &&
+        isValidId(data.submittedByUid) &&
+        data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 120 &&
+        data.submittedByEmail is string && data.submittedByEmail.size() >= 3 && data.submittedByEmail.size() <= 254 &&
+        data.submittedByUserType is string && data.submittedByUserType.size() >= 1 && data.submittedByUserType.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: FindingComment
+    function isValidFindingComment(data) {
+      return data.keys().hasAll([
+          'id', 'findingId', 'property', 'body', 'authorUid',
+          'authorName', 'authorEmail', 'authorUserType', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'findingId', 'property', 'body', 'authorUid',
+          'authorName', 'authorEmail', 'authorUserType', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.findingId) &&
+        data.property is string && data.property.size() >= 1 && data.property.size() <= 100 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        data.authorEmail is string && data.authorEmail.size() >= 3 && data.authorEmail.size() <= 254 &&
+        data.authorUserType is string && data.authorUserType.size() >= 1 && data.authorUserType.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: MisDataset
+    function isValidMisDataset(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'sourceType', 'sourceUrl', 'formTitle', 'rowCount',
+          'columns', 'sampleRows', 'executiveSummary', 'anomalies', 'recommendations',
+          'kpis', 'charts', 'dataQualityScore', 'cleaningNotes',
+          'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'sourceType', 'sourceUrl', 'formTitle', 'rowCount',
+          'columns', 'sampleRows', 'executiveSummary', 'anomalies', 'recommendations',
+          'kpis', 'charts', 'dataQualityScore', 'cleaningNotes',
+          'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        data.sourceType in ['google_form_csv', 'google_sheets_url', 'json_upload', 'webhook'] &&
+        data.sourceUrl is string && data.sourceUrl.size() <= 1000 &&
+        data.formTitle is string && data.formTitle.size() >= 1 && data.formTitle.size() <= 200 &&
+        data.rowCount is int && data.rowCount >= 0 &&
+        isValidStringList(data.columns, 40) &&
+        data.sampleRows is list && data.sampleRows.size() <= 100 &&
+        data.executiveSummary is string && data.executiveSummary.size() >= 1 && data.executiveSummary.size() <= 8000 &&
+        data.anomalies is list && data.anomalies.size() <= 20 &&
+        data.recommendations is list && data.recommendations.size() <= 20 &&
+        data.kpis is list && data.kpis.size() <= 12 &&
+        data.charts is list && data.charts.size() <= 8 &&
+        data.dataQualityScore is number && data.dataQualityScore >= 0 && data.dataQualityScore <= 100 &&
+        isValidStringList(data.cleaningNotes, 20) &&
+        isValidId(data.createdByUid) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Startup connection check
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Properties lookup
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && isApprovedUser();
+      allow list: if isApprovedUser();
+      allow create: if isAdmin() && isValidId(propertyId) && isValidPropertyItem(incoming()) && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(propertyId);
+    }
+
+    // Admin Drive repository configuration
+    match /config/{configId} {
+      allow get: if isValidId(configId) && isApprovedUser();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidDriveConfig(incoming()) && incoming().id == configId && incoming().updatedAt == request.time;
+    }
+
+    // Users collection (PII isolated; only Admin can approve/revoke/erase/reassign)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() && incoming().role == 'super_admin' && incoming().status == 'approved') ||
+          (!isSuperAdmin() && incoming().role == 'user' && incoming().status == 'pending')
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'property', 'userType', 'displayName', 'photoURL', 'updatedAt'])) ||
+          (isAdmin() &&
+            existing().role != 'super_admin' &&
+            incoming().role in ['admin', 'user'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'property', 'userType', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().property == existing().property &&
+            incoming().userType == existing().userType &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid && existing().role != 'super_admin';
+    }
+
+    // Findings Registry collection (HO Group Head, Area Manager, HO Property Admin can view all & comment; Property users see/close their own property)
+    match /findings/{findingId} {
+      allow get: if isValidId(findingId) && isApprovedUser() && (isAdmin() || isHoCommentOnlyUser() || userDoc().property == existing().property);
+      allow list: if isApprovedUser() && (isAdmin() || isHoCommentOnlyUser() || resource.data.property == userDoc().property);
+
+      allow create: if isAdmin() &&
+        isValidId(findingId) &&
+        isValidFinding(incoming()) &&
+        incoming().id == findingId &&
+        incoming().status == 'Open' &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(findingId) &&
+        isValidFinding(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdByName == existing().createdByName &&
+        incoming().createdByEmail == existing().createdByEmail &&
+        incoming().createdByUserType == existing().createdByUserType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'severity', 'priority',
+              'responsiblePerson', 'property', 'dueDate', 'attachments',
+              'status', 'closedByUserType', 'remediationScope', 'submissionCount',
+              'commentCount', 'closedAt', 'updatedAt'
+            ])) ||
+          (isApprovedUser() &&
+            !isHoCommentOnlyUser() &&
+            existing().status != 'Closed' &&
+            existing().property == userDoc().property &&
+            incoming().status in ['Actively Monitoring', 'Closed'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'severity', 'priority', 'responsiblePerson',
+              'remediationScope', 'submissionCount', 'closedByUserType', 'closedAt', 'updatedAt'
+            ])) ||
+          (isApprovedUser() &&
+            (isAdmin() || isHoCommentOnlyUser()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'commentCount', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isAdmin() && isValidId(findingId);
+    }
+
+    // Closures & Monitoring Updates (blocked for comment-only HO roles)
+    match /closures/{closureId} {
+      allow get: if isValidId(closureId) && isApprovedUser();
+      allow list: if isApprovedUser();
+
+      allow create: if isApprovedUser() &&
+        !isHoCommentOnlyUser() &&
+        isValidId(closureId) &&
+        isValidFindingClosure(incoming()) &&
+        incoming().id == closureId &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/findings/$(incoming().findingId)) &&
+        getAfter(/databases/$(database)/documents/findings/$(incoming().findingId)).data.status == incoming().resultingStatus;
+
+      allow update: if isAdmin() &&
+        isValidId(closureId) &&
+        isValidFindingClosure(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().findingId == existing().findingId &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().submittedByName == existing().submittedByName &&
+        incoming().submittedByEmail == existing().submittedByEmail &&
+        incoming().submittedByUserType == existing().submittedByUserType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(closureId);
+    }
+
+    // Finding Comments collection (Only Admin and HO reviewers can post; PMO/Property users can read only; author can delete own comment)
+    match /finding_comments/{commentId} {
+      allow get: if isValidId(commentId) && isApprovedUser() && (isAdmin() || isHoCommentOnlyUser() || userDoc().property == existing().property);
+      allow list: if isApprovedUser() && (isAdmin() || isHoCommentOnlyUser() || resource.data.property == userDoc().property);
+
+      allow create: if isApprovedUser() &&
+        (isAdmin() || isHoCommentOnlyUser()) &&
+        isValidId(commentId) &&
+        isValidFindingComment(incoming()) &&
+        incoming().id == commentId &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/findings/$(incoming().findingId));
+
+      allow delete: if isValidId(commentId) &&
+        (isAdmin() || (isApprovedUser() && existing().authorUid == request.auth.uid));
+    }
+
+    // MIS Datasets collection (Admin-only workspace)
+    match /mis_datasets/{datasetId} {
+      allow get: if isValidId(datasetId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(datasetId) &&
+        isValidMisDataset(incoming()) &&
+        incoming().id == datasetId &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(datasetId) &&
+        isValidMisDataset(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdByName == existing().createdByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(datasetId);
+    }
+  }
+}

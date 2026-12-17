@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile with locked property assignment, user type, role, and approval status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "user"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "userType": {
+          "type": "string",
+          "enum": [
+            "Property Manager",
+            "Property Admin",
+            "Property Engineer",
+            "HO - Area Manager",
+            "HO - Property Admin",
+            "HO - Group Head"
+          ]
+        },
+        "property": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "role", "status", "userType", "property", "createdAt", "updatedAt"]
+    },
+    "PropertyItem": {
+      "title": "PropertyItem",
+      "description": "Managed property location available for user registration and findings tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "createdAt"]
+    },
+    "DriveConfig": {
+      "title": "DriveConfig",
+      "description": "Admin Google Drive repository folder configuration for evidence photos.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "folderId": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "folderName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "folderUrl": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "ownerEmail": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "folderId", "folderName", "folderUrl", "ownerEmail", "updatedAt"]
+    },
+    "Finding": {
+      "title": "Finding",
+      "description": "Audit finding with category, severity, priority, responsible team, SLA tracking, and property.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceCode": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 4000 },
+        "category": { "type": "string", "enum": ["Compliance", "Security", "Safety", "Technical", "Housekeeping", "Utility"] },
+        "severity": { "type": "string", "enum": ["Critical", "Medium", "Low"] },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "responsiblePerson": { "type": "string", "enum": ["PMO", "Engineering", "Security", "Housekeeping", "Maintenance"] },
+        "property": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "dueDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "attachments": { "type": "array" },
+        "status": { "type": "string", "enum": ["Open", "Actively Monitoring", "Closed"] },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdByEmail": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "createdByUserType": { "type": "string", "maxLength": 60 },
+        "closedByUserType": { "type": "string", "maxLength": 60 },
+        "remediationScope": { "type": "string", "maxLength": 4000 },
+        "submissionCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "closedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "referenceCode", "title", "description", "category", "severity", "priority",
+        "responsiblePerson", "property", "dueDate", "attachments", "status",
+        "createdByUid", "createdByName", "createdByEmail", "createdByUserType", "createdAt", "updatedAt"
+      ]
+    },
+    "FindingClosure": {
+      "title": "FindingClosure",
+      "description": "Status transition or closure submission with responsible person, remediation scope, and optional Drive photo links.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "findingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "findingTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "responsiblePerson": { "type": "string", "enum": ["PMO", "Engineering", "Security", "Housekeeping", "Maintenance"] },
+        "remediationScope": { "type": "string", "minLength": 3, "maxLength": 4000 },
+        "rootCause": { "type": "string", "maxLength": 2000 },
+        "severity": { "type": "string", "enum": ["Critical", "Medium", "Low"] },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "proofAttachments": { "type": "array" },
+        "resultingStatus": { "type": "string", "enum": ["Actively Monitoring", "Closed"] },
+        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "submittedByEmail": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "submittedByUserType": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "findingId", "findingTitle", "responsiblePerson", "remediationScope",
+        "rootCause", "severity", "priority", "proofAttachments", "resultingStatus",
+        "submittedByUid", "submittedByName", "submittedByEmail", "submittedByUserType", "createdAt", "updatedAt"
+      ]
+    },
+    "FindingComment": {
+      "title": "FindingComment",
+      "description": "Audit review comments posted by Head Office reviewers or property team members.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "findingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "property": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorEmail": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "authorUserType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "findingId", "property", "body", "authorUid", "authorName", "authorEmail", "authorUserType", "createdAt"]
+    },
+    "MisDataset": {
+      "title": "MisDataset",
+      "description": "Cleaned Google Form or spreadsheet dataset with Gemini AI insights and charts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "sourceType": { "type": "string", "enum": ["google_form_csv", "google_sheets_url", "json_upload", "webhook"] },
+        "sourceUrl": { "type": "string", "maxLength": 1000 },
+        "formTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "rowCount": { "type": "integer" },
+        "columns": { "type": "array" },
+        "sampleRows": { "type": "array" },
+        "executiveSummary": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "anomalies": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "kpis": { "type": "array" },
+        "charts": { "type": "array" },
+        "dataQualityScore": { "type": "number" },
+        "cleaningNotes": { "type": "array" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "sourceType", "sourceUrl", "formTitle", "rowCount", "columns", "sampleRows",
+        "executiveSummary", "anomalies", "recommendations", "kpis", "charts", "dataQualityScore",
+        "cleaningNotes", "createdByUid", "createdByName", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User directory storing Google OAuth identity, locked property, user type, approval status, and RBAC role."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/PropertyItem" },
+      "description": "Managed property sites for user registration and findings filtering."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/DriveConfig" },
+      "description": "Admin Google Drive repository folder metadata."
+    },
+    "/findings/{findingId}": {
+      "schema": { "$ref": "#/entities/Finding" },
+      "description": "Central Findings Registry containing open, actively monitoring, and closed findings."
+    },
+    "/closures/{closureId}": {
+      "schema": { "$ref": "#/entities/FindingClosure" },
+      "description": "Closure & monitoring updates with responsible team, remediation scope, and optional Drive photo links."
+    },
+    "/finding_comments/{commentId}": {
+      "schema": { "$ref": "#/entities/FindingComment" },
+      "description": "Audit review comments posted by HO reviewers and property teams."
+    },
+    "/mis_datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/MisDataset" },
+      "description": "Connected Google Forms / CSV / JSON MIS datasets and AI-extracted insights."
+    }
+  }
+}

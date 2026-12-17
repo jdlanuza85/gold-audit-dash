@@ -1,0 +1,6 @@
+{
+  "name": "AuditCore MIS",
+  "description": "Enterprise Findings Registry, Collaborative Closure Workflow, and AI-Powered Google Forms Management Information System.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
